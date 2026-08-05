@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Smart Waste Classification</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Smart Waste System</p>
+          <h1>Smart Waste Classification</h1>
+        </div>
+        {% set active_page = "upload" %}
+        {% include "_navigation.html" %}
+      </header>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <section class="notice" role="status">
+            {% for message in messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="work-area">
+        <form class="upload-panel" action="{{ url_for('upload_image') }}" method="post" enctype="multipart/form-data">
+          <div class="panel-heading">
+            <p class="eyebrow">Image Classification</p>
+            <h2>Upload Classification</h2>
+            <span class="admin-badge">Admin Review Mode</span>
+          </div>
+          <label class="drop-zone" for="image">
+            <input id="image" name="image" type="file" accept="image/*" required>
+            <span class="drop-title">Choose waste image</span>
+            <span class="drop-detail">JPG, PNG, BMP, or WEBP</span>
+          </label>
+          <button class="primary-button" type="submit">Run Classification</button>
+          <p class="model-path">Model: {{ model_path }}</p>
+        </form>
+
+        <section class="result-panel" aria-live="polite">
+          {% if result %}
+            <img class="result-image" src="{{ result.image_url }}" alt="Uploaded waste item">
+            <div class="result-summary">
+              <span class="source-pill">{{ result.source }}</span>
+              <h2><span class="class-icon large class-{{ result.class_name }}">{{ result.class_icon }}</span>{{ result.display_class }}</h2>
+              <p>{{ "%.2f"|format(result.confidence * 100) }}% confidence</p>
+              <p class="decision-note">
+                {{ result.decision_source.replace("_", " ") }}
+                {% if result.yolo_class_name != result.class_name %}
+                  from YOLO: {{ result.yolo_class_name }}
+                {% endif %}
+              </p>
+              {% if result.needs_review %}
+                <span class="feedback-pill negative">Needs Review</span>
+              {% endif %}
+              <div class="confidence-panel">
+                <p class="eyebrow">Confidence Explanation</p>
+                <strong>{{ result.confidence_explanation.title }}</strong>
+                <span>{{ result.confidence_explanation.detail }}</span>
+                <div class="confidence-list">
+                  {% for row in result.class_probabilities %}
+                    <div class="confidence-row">
+                      <span class="class-icon small class-{{ row.class_name }}">{{ row.class_icon }}</span>
+                      <span class="confidence-name">{{ row.display_class }}</span>
+                      <span class="confidence-bar" aria-hidden="true">
+                        <span style="width: {{ '%.2f'|format(row.probability * 100) }}%"></span>
+                      </span>
+                      <strong>{{ "%.2f"|format(row.probability * 100) }}%</strong>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          {% else %}
+            <div class="empty-state">
+              <h2>Waiting for image</h2>
+              <p>The latest prediction and confidence score will appear here.</p>
+            </div>
+          {% endif %}
+        </section>
+      </section>
+
+    </main>
+    {% if result %}
+      <div
+        id="upload-feedback-modal"
+        class="modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upload-feedback-title"
+        data-detection-id="{{ result.id }}"
+        data-class-name="{{ result.class_name }}"
+        data-class-icon="{{ result.class_icon }}"
+      >
+        <section class="modal-panel classification-panel">
+          <p class="eyebrow">Feedback Review</p>
+          <div id="upload-digital-assistant" class="digital-assistant assistant-thinking" aria-live="polite">
+            <div class="assistant-orbit" aria-hidden="true"></div>
+            <div class="pixel-face" aria-hidden="true">
+              <span class="pixel-eye pixel-eye-left"></span>
+              <span class="pixel-eye pixel-eye-right"></span>
+              <span class="pixel-mouth"></span>
+            </div>
+            <p id="upload-assistant-status" class="assistant-status">Upload scan ready for review.</p>
+          </div>
+          <h2 id="upload-feedback-title">Should this go in <span id="upload-bin-category">{{ result.class_name }}</span>?</h2>
+          <p id="upload-feedback-copy" class="body-copy">Confirm whether this uploaded image classification is correct.</p>
+          <div id="upload-feedback-actions" class="modal-actions">
+            <button id="upload-feedback-correct" class="feedback-option feedback-correct" type="button">Correct</button>
+            <button id="upload-feedback-wrong" class="feedback-option feedback-wrong" type="button">Incorrect</button>
+          </div>
+          <div id="upload-category-options" class="category-options hidden" aria-label="Correct category options">
+            {% for class_name in waste_classes %}
+              <button class="upload-category-option category-option" type="button" data-category="{{ class_name }}">
+                {{ "Paper & Cardboard" if class_name == "paper_cardboard" else class_name.replace("_", " ").title() }}
+              </button>
+            {% endfor %}
+          </div>
+          <p id="upload-feedback-thanks" class="thanks-message hidden">Thank you &#128522;</p>
+        </section>
+      </div>
+    {% endif %}
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

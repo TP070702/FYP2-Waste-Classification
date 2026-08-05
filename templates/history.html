@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Classification History - Smart Waste Classification</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Classification Records</p>
+          <h1>Classification History</h1>
+        </div>
+        {% set active_page = "history" %}
+        {% include "_navigation.html" %}
+      </header>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <section class="notice" role="status">
+            {% for message in messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="history-section">
+        <div class="section-heading split-heading">
+          <div>
+            <p class="eyebrow">SQLite Database</p>
+            <h2>All Classification Records</h2>
+          </div>
+          <p class="model-path">Database: instance/smart_waste.sqlite3<br>RL threshold: {{ "%.2f"|format(rl_threshold) }}</p>
+        </div>
+        <form class="filter-panel" action="{{ url_for('history') }}" method="get">
+          <label>
+            <span>Source</span>
+            <select name="source">
+              <option value="">All</option>
+              <option value="upload" {% if filters.source == "upload" %}selected{% endif %}>Upload</option>
+              <option value="camera" {% if filters.source == "camera" %}selected{% endif %}>Camera</option>
+            </select>
+          </label>
+          <label>
+            <span>Class</span>
+            <select name="class">
+              <option value="">All</option>
+              {% for class_name in waste_classes %}
+                <option value="{{ class_name }}" {% if filters["class"] == class_name %}selected{% endif %}>{{ label_for_display(class_name) }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            <span>Feedback</span>
+            <select name="feedback">
+              <option value="">All</option>
+              <option value="correct" {% if filters.feedback == "correct" %}selected{% endif %}>Correct</option>
+              <option value="wrong" {% if filters.feedback == "wrong" %}selected{% endif %}>Wrong</option>
+              <option value="none" {% if filters.feedback == "none" %}selected{% endif %}>No feedback</option>
+            </select>
+          </label>
+          <label>
+            <span>Status</span>
+            <select name="review">
+              <option value="">All</option>
+              <option value="needs_review" {% if filters.review == "needs_review" %}selected{% endif %}>Needs Review</option>
+            </select>
+          </label>
+          <label>
+            <span>From</span>
+            <input type="date" name="date_from" value="{{ filters.date_from }}">
+          </label>
+          <label>
+            <span>To</span>
+            <input type="date" name="date_to" value="{{ filters.date_to }}">
+          </label>
+          <a class="secondary-button link-button" href="{{ url_for('history') }}">Clear</a>
+        </form>
+
+        <div class="accuracy-grid">
+          {% for class_name in waste_classes %}
+            {% set accuracy = accuracy_estimates[class_name] %}
+            <article class="metric-card">
+              <span class="class-icon class-{{ class_name }}">{{ class_icon(class_name) }}</span>
+              <div>
+                <p class="eyebrow">{{ label_for_display(class_name) }}</p>
+                <strong>
+                  {% if accuracy.accuracy is not none %}
+                    {{ "%.0f"|format(accuracy.accuracy * 100) }}% correct
+                  {% else %}
+                    No feedback
+                  {% endif %}
+                </strong>
+                <small>{{ accuracy.correct_count }} / {{ accuracy.feedback_count }} reviewed</small>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Image</th>
+                <th>Source</th>
+                <th>Prediction</th>
+                <th>Confidence</th>
+                <th>Decision</th>
+                <th>Feedback</th>
+                <th>Image Path</th>
+                <th>Time</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in detections %}
+                <tr>
+                  <td>{{ item.id }}</td>
+                  <td>
+                    {% if item.image_url %}
+                      <button class="image-preview-button" type="button" data-image-url="{{ item.image_url }}" data-image-title="Classification #{{ item.id }}">
+                        <img class="history-thumb" src="{{ item.image_url }}" alt="{{ item.predicted_class }}">
+                      </button>
+                    {% else %}
+                      <span class="muted">Missing</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ item.source }}</td>
+                  <td>
+                    <span class="class-label"><span class="class-icon small class-{{ item.predicted_class }}">{{ item.class_icon }}</span>{{ item.display_class }}</span>
+                    {% if item.needs_review %}
+                      <span class="feedback-pill negative">Needs Review</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ "%.2f"|format(item.confidence * 100) }}%</td>
+                  <td>
+                    <span class="decision-pill">{{ (item.decision_source or "yolo").replace("_", " ") }}</span>
+                    <span class="muted small-text">{{ item.confidence_explanation.title }}</span>
+                    {% if item.yolo_predicted_class %}
+                      <span class="muted small-text">YOLO: {{ label_for_display(item.yolo_predicted_class) }} {{ "%.2f"|format((item.yolo_confidence or item.confidence) * 100) }}%</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if item.feedback %}
+                      <span class="feedback-pill {{ 'positive' if item.feedback.reward == 1 else 'negative' }}">
+                        {{ "+1" if item.feedback.reward == 1 else "-1" }} {{ item.feedback.correct_label }}
+                      </span>
+                    {% else %}
+                      <form class="feedback-form inline-feedback-form" action="{{ url_for('submit_feedback', detection_id=item.id) }}" method="post">
+                        <input type="hidden" name="next" value="{{ url_for('history') }}">
+                        <input class="feedback-type-input" type="hidden" name="feedback_type" value="">
+                        <input class="correct-label-input" type="hidden" name="correct_label" value="">
+                        <button class="success-button" data-feedback-type="correct" type="submit">Correct</button>
+                        <button class="warning-button feedback-wrong-trigger" type="button">Wrong</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                  <td class="path-cell">{{ item.image_path }}</td>
+                  <td>{{ item.created_at }}</td>
+                  <td>
+                    <form class="delete-form" action="{{ url_for('delete_detection_record', detection_id=item.id) }}" method="post" data-detection-id="{{ item.id }}">
+                      <input type="hidden" name="next" value="{{ url_for('history') }}">
+                      <button class="danger-button" type="submit">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="10" class="muted">No classifications stored yet.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <section class="modal-panel">
+        <p class="eyebrow">Confirm Delete</p>
+        <h2 id="delete-modal-title">Delete this classification?</h2>
+        <p id="delete-modal-copy" class="body-copy">This will remove the history record and its stored image from the project folder.</p>
+        <div class="modal-actions">
+          <button id="cancel-delete" class="secondary-button" type="button">Cancel</button>
+          <button id="confirm-delete" class="danger-button" type="button">Delete</button>
+        </div>
+      </section>
+    </div>
+    <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+      <section class="modal-panel image-modal-panel">
+        <p class="eyebrow">Image Preview</p>
+        <h2 id="image-modal-title">Classification image</h2>
+        <img id="zoomed-history-image" class="zoomed-image" alt="Expanded classification preview">
+        <div class="modal-actions">
+          <button id="close-image-modal" class="secondary-button" type="button">Close</button>
+        </div>
+      </section>
+    </div>
+    <div id="feedback-category-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-category-title">
+      <section class="modal-panel feedback-category-panel">
+        <p class="eyebrow">Correct Category</p>
+        <h2 id="feedback-category-title">Where should this item go?</h2>
+        <p class="body-copy">Select the correct class to save wrong feedback.</p>
+        <div class="category-options feedback-category-options">
+          {% for class_name in waste_classes %}
+            <button class="category-option feedback-category-choice" type="button" data-correct-label="{{ class_name }}">
+              {{ label_for_display(class_name) }}
+            </button>
+          {% endfor %}
+        </div>
+        <div class="modal-actions">
+          <button id="cancel-feedback-category" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </section>
+    </div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/history.js') }}"></script>
+  </body>
+</html>

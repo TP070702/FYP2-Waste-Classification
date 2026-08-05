@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="AI-assisted waste classification with live camera detection, decision support, and traceable feedback.">
+    <title>Smart Waste Classification</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+  </head>
+  <body class="landing-body">
+    <div class="landing-backdrop" aria-hidden="true"></div>
+    <div class="landing-shade" aria-hidden="true"></div>
+
+    <header class="landing-header">
+      <a class="landing-brand" href="{{ url_for('index') }}" aria-label="Smart Waste Classification home">
+        <span class="brand-mark" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+        <span>Smart Waste Classification</span>
+      </a>
+      <span class="landing-status"><i aria-hidden="true"></i> System ready</span>
+    </header>
+
+    <main class="landing-page">
+      <section class="landing-hero" aria-labelledby="landing-title">
+        <div class="landing-content">
+          <p class="landing-eyebrow">AI-assisted sorting</p>
+          <h1 id="landing-title">Smart Waste<br>Classification</h1>
+          <p class="landing-intro">
+            Identify waste with a live camera, receive an immediate sorting decision,
+            and improve future results through verified feedback.
+          </p>
+          <a id="enter-system" class="landing-entry" href="{{ url_for('camera_mode') }}">
+            <span>Enter Classification</span>
+            <i aria-hidden="true"></i>
+          </a>
+          <p class="landing-support">Camera detection · Five waste categories · Reviewable decisions</p>
+        </div>
+      </section>
+
+      <section class="landing-summary" aria-label="System overview">
+        <article>
+          <span class="summary-index">01</span>
+          <div>
+            <h2>Detect</h2>
+            <p>Capture waste through the browser camera or developer upload mode.</p>
+          </div>
+        </article>
+        <article>
+          <span class="summary-index">02</span>
+          <div>
+            <h2>Decide</h2>
+            <p>Combine YOLO confidence with feedback-based decision support.</p>
+          </div>
+        </article>
+        <article>
+          <span class="summary-index">03</span>
+          <div>
+            <h2>Improve</h2>
+            <p>Record feedback and prepare verified images for controlled retraining.</p>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <div id="landing-transition" class="landing-transition" aria-hidden="true">
+      <div class="transition-line"></div>
+      <p>Opening classification system</p>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/landing.js') }}"></script>
+  </body>
+</html>

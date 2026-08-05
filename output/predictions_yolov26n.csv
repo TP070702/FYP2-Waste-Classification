@@ -1,7 +1,0 @@
-image,prediction,confidence,output_file
-garbage1.jpg,glass,0.8026,garbage1_yolov26n.jpg
-garbage4.jpg,paper_cardboard,0.6048,garbage4_yolov26n.jpg
-garbage5.jpg,general,0.8598,garbage5_yolov26n.jpg
-garbage6.jpg,general,0.7965,garbage6_yolov26n.jpg
-garbage7.jpg,metal,0.9992,garbage7_yolov26n.jpg
-glass1.jpeg,glass,1.0,glass1_yolov26n.jpg

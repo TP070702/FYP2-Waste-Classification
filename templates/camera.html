@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Camera Mode - Smart Waste Classification</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Live Camera</p>
+          <h1>Smart Waste Classification</h1>
+        </div>
+        {% set active_page = "camera" %}
+        {% include "_navigation.html" %}
+      </header>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <section class="notice" role="status">
+            {% for message in messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="camera-placeholder">
+        <div class="camera-frame">
+          <video id="browser-camera" class="camera-feed" autoplay playsinline muted></video>
+          <img id="opencv-feed" class="camera-feed hidden" data-feed-url="{{ url_for('camera_feed') }}" alt="OpenCV camera feed">
+          <canvas id="camera-canvas" class="hidden"></canvas>
+          <div class="browser-roi" aria-hidden="true"></div>
+        </div>
+        <div>
+          <p class="eyebrow">Live Detection</p>
+          <h2>Camera mode is active.</h2>
+          <p class="body-copy">The page uses your browser camera permission for the live preview. Captures are sent to Flask, classified by YOLO, saved in the camera folder, and stored in SQLite.</p>
+          <button id="browser-capture-button" class="primary-button camera-button" type="button">Capture And Classify</button>
+          <div class="status-grid">
+            <span>Camera</span>
+            <strong id="camera-state">Starting</strong>
+            <span>Motion score</span>
+            <strong id="motion-score">0.00</strong>
+            <span>Auto threshold</span>
+            <strong id="motion-threshold">18.00</strong>
+          </div>
+          <p id="camera-result" class="model-path">Waiting for camera access.</p>
+          <p id="auto-status" class="model-path">Auto capture starts after the browser camera is ready.</p>
+          <p class="model-path">Model: {{ model_path }}</p>
+        </div>
+      </section>
+
+    </main>
+    <div id="classification-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="classification-modal-title">
+      <section class="modal-panel classification-panel">
+        <p class="eyebrow">Smart Bin Decision</p>
+        <div id="digital-assistant" class="digital-assistant assistant-neutral" aria-live="polite">
+          <div class="assistant-orbit" aria-hidden="true"></div>
+          <div class="pixel-face" aria-hidden="true">
+            <span class="pixel-eye pixel-eye-left"></span>
+            <span class="pixel-eye pixel-eye-right"></span>
+            <span class="pixel-mouth"></span>
+          </div>
+          <p id="assistant-status" class="assistant-status">Decision core online.</p>
+        </div>
+        <h2 id="classification-modal-title">Place item in <span id="bin-category">this</span>.</h2>
+        <p id="classification-modal-copy" class="body-copy">Confirm whether this sorting decision is correct.</p>
+        <div id="camera-confidence-panel" class="confidence-panel">
+          <p class="eyebrow">Confidence Explanation</p>
+          <strong id="camera-confidence-title">Waiting for scan result</strong>
+          <span id="camera-confidence-detail">The decision source will appear here after capture.</span>
+          <div id="camera-confidence-list" class="confidence-list"></div>
+        </div>
+        <div id="classification-actions" class="modal-actions">
+          <button id="classification-correct" class="feedback-option feedback-correct" type="button">Correct</button>
+          <button id="classification-wrong" class="feedback-option feedback-wrong" type="button">Incorrect</button>
+        </div>
+        <div id="category-options" class="category-options hidden" aria-label="Correct category options">
+          {% for class_name in waste_classes %}
+            <button class="category-option" type="button" data-category="{{ class_name }}">
+              {{ "Paper & Cardboard" if class_name == "paper_cardboard" else class_name.replace("_", " ").title() }}
+            </button>
+          {% endfor %}
+        </div>
+        <p id="classification-thanks" class="thanks-message hidden">Thank you 😊</p>
+      </section>
+    </div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+  </body>
+</html>

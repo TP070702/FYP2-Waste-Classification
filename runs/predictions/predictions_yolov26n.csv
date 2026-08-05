@@ -1,0 +1,9 @@
+image,prediction,confidence,output_file
+garbage1.jpg,plastic,1.0,garbage1_yolov26n.jpg
+garbage2.jpeg,glass,1.0,garbage2_yolov26n.jpg
+garbage3.jpg,plastic,1.0,garbage3_yolov26n.jpg
+garbage4.jpg,metal,1.0,garbage4_yolov26n.jpg
+garbage5.jpg,metal,1.0,garbage5_yolov26n.jpg
+garbage6.jpg,plastic,0.9998,garbage6_yolov26n.jpg
+garbage7.jpg,paper_cardboard,1.0,garbage7_yolov26n.jpg
+garbage8.jpg,plastic,1.0,garbage8_yolov26n.jpg

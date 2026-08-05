@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+
+instance/
+Ultralytics/
+
+images/upload/*
+images/camera/*
+images/feedback/*
+!images/upload/.gitkeep
+!images/camera/.gitkeep
+!images/feedback/.gitkeep

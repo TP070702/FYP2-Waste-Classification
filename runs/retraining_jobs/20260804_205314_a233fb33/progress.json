@@ -1,0 +1,7 @@
+{
+  "updated_at": "2026-08-04T20:53:26",
+  "status": "running",
+  "stage": "Training started",
+  "percent": 8,
+  "message": "Fine-tuning YOLO with the original dataset and verified feedback images."
+}

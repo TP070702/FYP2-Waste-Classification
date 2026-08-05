@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manual Review Queue - Smart Waste Classification</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Manual Review Queue</p>
+          <h1>Low Confidence Review</h1>
+        </div>
+        {% set active_page = "review" %}
+        {% include "_navigation.html" %}
+      </header>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <section class="notice" role="status">
+            {% for message in messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="history-section">
+        <div class="section-heading split-heading">
+          <div>
+            <p class="eyebrow">Uncertain Predictions</p>
+            <h2>Needs Review</h2>
+            <p class="body-copy">Only detections below the {{ "%.0f"|format(rl_threshold * 100) }}% threshold and without feedback appear here.</p>
+          </div>
+          <p class="model-path">Model: {{ model_path }}</p>
+        </div>
+
+        <div class="review-grid">
+          {% for item in detections %}
+            <article class="review-card">
+              {% if item.image_url %}
+                <button class="image-preview-button" type="button" data-image-url="{{ item.image_url }}" data-image-title="Detection #{{ item.id }}">
+                  <img class="review-image" src="{{ item.image_url }}" alt="{{ item.predicted_class }}">
+                </button>
+              {% endif %}
+              <div class="review-content">
+                <span class="feedback-pill negative">Needs Review</span>
+                <h2><span class="class-icon class-{{ item.predicted_class }}">{{ item.class_icon }}</span>{{ item.display_class }}</h2>
+                <p class="body-copy">{{ item.confidence_explanation.detail }}</p>
+                <p class="model-path">{{ item.source }} | {{ "%.2f"|format(item.confidence * 100) }}% | {{ item.created_at }}</p>
+                <form class="feedback-form review-feedback-form inline-feedback-form" action="{{ url_for('submit_feedback', detection_id=item.id) }}" method="post">
+                  <input type="hidden" name="next" value="{{ url_for('review_queue') }}">
+                  <input class="feedback-type-input" type="hidden" name="feedback_type" value="">
+                  <input class="correct-label-input" type="hidden" name="correct_label" value="">
+                  <button class="success-button" data-feedback-type="correct" type="submit">Correct</button>
+                  <button class="warning-button feedback-wrong-trigger" type="button">Wrong</button>
+                </form>
+              </div>
+            </article>
+          {% else %}
+            <div class="empty-state">
+              <h2>Queue is clear</h2>
+              <p>No low-confidence detections are waiting for admin feedback.</p>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    </main>
+    <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+      <section class="modal-panel image-modal-panel">
+        <p class="eyebrow">Image Preview</p>
+        <h2 id="image-modal-title">Detection image</h2>
+        <img id="zoomed-history-image" class="zoomed-image" alt="Expanded detection preview">
+        <div class="modal-actions">
+          <button id="close-image-modal" class="secondary-button" type="button">Close</button>
+        </div>
+      </section>
+    </div>
+    <div id="feedback-category-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-category-title">
+      <section class="modal-panel feedback-category-panel">
+        <p class="eyebrow">Correct Category</p>
+        <h2 id="feedback-category-title">Where should this item go?</h2>
+        <p class="body-copy">Select the correct class to save wrong feedback.</p>
+        <div class="category-options feedback-category-options">
+          {% for class_name in waste_classes %}
+            <button class="category-option feedback-category-choice" type="button" data-correct-label="{{ class_name }}">
+              {{ label_for_display(class_name) }}
+            </button>
+          {% endfor %}
+        </div>
+        <div class="modal-actions">
+          <button id="cancel-feedback-category" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </section>
+    </div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/history.js') }}"></script>
+  </body>
+</html>

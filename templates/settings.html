@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings - Smart Waste Classification</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">{{ "Developer Controls" if developer_mode else "Interface Mode" }}</p>
+          <h1>Settings</h1>
+        </div>
+        {% set active_page = "settings" %}
+        {% include "_navigation.html" %}
+      </header>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <section class="notice" role="status">
+            {% for message in messages %}
+              <p>{{ message }}</p>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="settings-panel mode-settings-panel">
+        <div class="section-heading">
+          <p class="eyebrow">Interface Access</p>
+          <h2>Developer Mode</h2>
+          <p class="body-copy">
+            Operator Mode keeps daily operation focused on Camera and History. Enable Developer Mode to unlock
+            upload testing, low-confidence review, notifications, diagnostics, retraining, and model management.
+          </p>
+        </div>
+        <form action="{{ url_for('update_developer_mode') }}" method="post">
+          <label class="developer-mode-toggle">
+            <span>
+              <strong>{{ "Developer Mode" if developer_mode else "Operator Mode" }}</strong>
+              <small>
+                {{ "Developer tools are available." if developer_mode else "Only operational views are available." }}
+              </small>
+            </span>
+            <span class="switch-control">
+              <input
+                class="switch-input"
+                type="checkbox"
+                name="developer_mode"
+                value="1"
+                aria-label="Enable Developer Mode"
+                {% if developer_mode %}checked{% endif %}
+                {% if retraining_job.running %}disabled{% endif %}
+                onchange="this.form.submit()"
+              >
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <b>{{ "On" if developer_mode else "Off" }}</b>
+            </span>
+          </label>
+        </form>
+        {% if retraining_job.running %}
+          <p class="mode-lock-note">Developer Mode remains enabled until retraining finishes or is cancelled.</p>
+        {% endif %}
+      </section>
+
+      {% if developer_mode %}
+      <section class="settings-grid">
+        <section class="settings-panel">
+          <div class="section-heading">
+            <p class="eyebrow">Class Balanced Retraining</p>
+            <h2>Retraining Readiness</h2>
+            <p class="body-copy">Retraining is enabled only when every class has enough unused verified feedback images.</p>
+          </div>
+
+          <div class="readiness-summary {{ 'ready' if retraining_status.ready else '' }}">
+            <strong>{{ "Retraining is ready" if retraining_status.ready else "Retraining is not ready" }}</strong>
+            <span>{{ "Manual retraining can start now." if retraining_status.ready else "More verified images are needed." }}</span>
+          </div>
+
+          <div class="threshold-list">
+            {% for class_name in waste_classes %}
+              <div class="threshold-row">
+                <span>{{ label_for_display(class_name) }}</span>
+                <strong>{{ retraining_status.counts[class_name] }} / {{ retraining_status.thresholds[class_name] }}</strong>
+                <small>{{ retraining_status.missing[class_name] }} missing</small>
+              </div>
+            {% endfor %}
+          </div>
+
+          <form id="retrain-form" action="{{ url_for('retrain') }}" method="post">
+            <button id="retrain-submit" class="primary-button" type="submit" {% if not retraining_status.ready or retraining_job.running %}disabled{% endif %}>
+              Retrain Model
+            </button>
+          </form>
+        </section>
+
+        <section class="settings-panel">
+          <div class="section-heading">
+            <p class="eyebrow">Threshold Settings</p>
+            <h2>Feedback Requirements</h2>
+          </div>
+
+          <form class="settings-form" action="{{ url_for('update_retraining_thresholds') }}" method="post">
+            <label class="radio-line">
+              <input type="radio" name="threshold_mode" value="global" {% if threshold_mode != "individual" %}checked{% endif %}>
+              Same threshold for all classes
+            </label>
+            <label class="field-line">
+              <span>Global threshold</span>
+              <input name="global_threshold" type="number" min="1" value="{{ global_threshold }}">
+            </label>
+
+            <label class="radio-line">
+              <input type="radio" name="threshold_mode" value="individual" {% if threshold_mode == "individual" %}checked{% endif %}>
+              Individual threshold per class
+            </label>
+            <div class="threshold-inputs">
+              {% for class_name in waste_classes %}
+                <label class="field-line">
+                  <span>{{ label_for_display(class_name) }}</span>
+                  <input name="threshold_{{ class_name }}" type="number" min="1" value="{{ thresholds[class_name] }}">
+                </label>
+              {% endfor %}
+            </div>
+
+            <button class="primary-button" type="submit">Save Thresholds</button>
+          </form>
+        </section>
+      </section>
+
+      <section class="history-section">
+        <div class="section-heading">
+          <p class="eyebrow">System Health Status</p>
+          <h2>Runtime Checks</h2>
+        </div>
+        <div class="health-grid">
+          <article class="health-card {{ 'ok' if system_health.model_loaded else 'bad' }}">
+            <span>Model Loaded</span>
+            <strong>{{ "Ready" if system_health.model_loaded else "Missing" }}</strong>
+          </article>
+          <article class="health-card {{ 'ok' if system_health.database_connected else 'bad' }}">
+            <span>Database Connected</span>
+            <strong>{{ "Online" if system_health.database_connected else "Offline" }}</strong>
+          </article>
+          <article class="health-card {{ 'ok' if system_health.camera_ready else 'warn' }}">
+            <span>Camera Ready</span>
+            <strong>{{ "OpenCV Ready" if system_health.camera_ready else "Browser Check Required" }}</strong>
+          </article>
+          <article class="health-card {{ 'ok' if system_health.retraining_dataset_ready else 'bad' }}">
+            <span>Retraining Dataset</span>
+            <strong>{{ "Folders Ready" if system_health.retraining_dataset_ready else "Folder Missing" }}</strong>
+          </article>
+          <article class="health-card {{ 'warn' if system_health.retraining_in_progress else 'ok' }}">
+            <span>Retraining Job</span>
+            <strong>{{ "Running" if system_health.retraining_in_progress else "Idle" }}</strong>
+          </article>
+        </div>
+      </section>
+
+      <section class="history-section">
+        <div class="section-heading">
+          <p class="eyebrow">Feedback Evaluation</p>
+          <h2>Class-Wise Accuracy Estimate</h2>
+        </div>
+        <div class="accuracy-grid">
+          {% for class_name in waste_classes %}
+            {% set accuracy = accuracy_estimates[class_name] %}
+            <article class="metric-card">
+              <span class="class-icon class-{{ class_name }}">{{ class_icon(class_name) }}</span>
+              <div>
+                <p class="eyebrow">{{ label_for_display(class_name) }}</p>
+                <strong>
+                  {% if accuracy.accuracy is not none %}
+                    {{ "%.0f"|format(accuracy.accuracy * 100) }}% correct
+                  {% else %}
+                    No feedback
+                  {% endif %}
+                </strong>
+                <small>{{ accuracy.correct_count }} / {{ accuracy.feedback_count }} reviewed</small>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="history-section">
+        <div class="section-heading split-heading">
+          <div>
+            <p class="eyebrow">Model Version Management</p>
+            <h2>Model Versions</h2>
+          </div>
+          <p class="model-path">Active model: {{ model_path }}</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Status</th>
+                <th>Model Path</th>
+                <th>Created</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for version in model_versions %}
+                <tr>
+                  <td>
+                    {{ version.version_name }}
+                    {% if version.is_active %}
+                      <span class="feedback-pill positive">Active</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ version.training_status }}</td>
+                  <td class="path-cell">{{ version.model_path }}</td>
+                  <td>{{ version.created_at }}</td>
+                  <td>
+                    {% if version.is_active %}
+                      <span class="muted">Current</span>
+                    {% else %}
+                      <form action="{{ url_for('activate_model', model_version_id=version.id) }}" method="post">
+                        <button class="secondary-button" type="submit">Activate</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="5" class="muted">No model versions registered yet.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="history-section">
+        <div class="section-heading">
+          <p class="eyebrow">Retraining Audit Trail</p>
+          <h2>Retraining Log</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Status</th>
+                <th>Feedback Images</th>
+                <th>Model Output</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in retraining_logs %}
+                <tr>
+                  <td>{{ log.id }}</td>
+                  <td>{{ log.start_time }}</td>
+                  <td>{{ log.end_time or "In progress" }}</td>
+                  <td><span class="decision-pill">{{ log.status.replace("_", " ") }}</span></td>
+                  <td>{{ log.feedback_image_count }}</td>
+                  <td class="path-cell">{{ log.model_output_path or "-" }}</td>
+                  <td>{{ log.message or "-" }}</td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="7" class="muted">No retraining attempts recorded yet.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
+    </main>
+
+    {% if developer_mode %}
+    <div id="retrain-warning-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="retrain-warning-title">
+      <section class="modal-panel retrain-warning-panel">
+        <p class="eyebrow">Before Retraining</p>
+        <h2 id="retrain-warning-title">The system will be temporarily unavailable.</h2>
+        <p class="body-copy">
+          YOLO will retrain using the original dataset together with the verified feedback images.
+          Camera, upload, and review actions will pause until the retraining job completes or is cancelled.
+        </p>
+        <div class="modal-actions">
+          <button id="confirm-retrain" class="warning-button" type="button">Start Retraining</button>
+          <button id="dismiss-retrain-warning" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </section>
+    </div>
+
+    <div
+      id="retraining-overlay"
+      class="retraining-overlay {% if not retraining_job.running %}hidden{% endif %}"
+      data-progress-url="{{ url_for('retraining_progress_api') }}"
+      data-cancel-url="{{ url_for('cancel_retrain') }}"
+      data-settings-url="{{ url_for('settings') }}"
+      role="status"
+      aria-live="polite"
+    >
+      <section class="retraining-progress-panel">
+        <p class="eyebrow">Retraining In Progress</p>
+        <h2 id="retraining-stage">{{ retraining_job.stage or "Preparing retraining job" }}</h2>
+        <p id="retraining-message" class="body-copy">
+          {{ retraining_job.message or "The system is temporarily unavailable while the model is retraining." }}
+        </p>
+        <div class="progress-shell" aria-label="Retraining progress">
+          <div id="retraining-progress-bar" class="progress-bar" style="width: {{ retraining_job.percent or 0 }}%"></div>
+        </div>
+        <div class="progress-meta">
+          <strong id="retraining-percent">{{ retraining_job.percent or 0 }}%</strong>
+          <span id="retraining-count">{{ retraining_job.feedback_image_count or 0 }} feedback images</span>
+        </div>
+        <button id="cancel-retraining" class="danger-button" type="button" {% if not retraining_job.running %}disabled{% endif %}>
+          Cancel Retraining
+        </button>
+      </section>
+    </div>
+    {% endif %}
+
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

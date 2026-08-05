@@ -1,0 +1,12 @@
+{
+  "base_model": null,
+  "resolved_base_model": "C:\\Users\\Traveller\\Documents\\GitHub\\FYP2\\model\\base\\yolo26n-cls.pt",
+  "dataset": "C:\\Users\\Traveller\\Documents\\GitHub\\FYP2\\dataset",
+  "epochs": 100,
+  "imgsz": 320,
+  "batch": 16,
+  "device": "cuda",
+  "patience": 20,
+  "best_model": "C:\\Users\\Traveller\\Documents\\GitHub\\FYP2\\model\\waste_v2_20260624.pt",
+  "run_dir": "C:\\Users\\Traveller\\Documents\\GitHub\\FYP2\\runs\\train"
+}
