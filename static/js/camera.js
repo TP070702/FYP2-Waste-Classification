@@ -2,7 +2,10 @@ const video = document.querySelector("#browser-camera");
 const opencvFeed = document.querySelector("#opencv-feed");
 const canvas = document.querySelector("#camera-canvas");
 const captureButton = document.querySelector("#browser-capture-button");
+const recalibrateButton = document.querySelector("#recalibrate-button");
 const cameraState = document.querySelector("#camera-state");
+const calibrationState = document.querySelector("#calibration-state");
+const presenceState = document.querySelector("#presence-state");
 const motionScore = document.querySelector("#motion-score");
 const motionThreshold = document.querySelector("#motion-threshold");
 const autoStatus = document.querySelector("#auto-status");
@@ -21,11 +24,22 @@ const cameraConfidenceTitle = document.querySelector("#camera-confidence-title")
 const cameraConfidenceDetail = document.querySelector("#camera-confidence-detail");
 const cameraConfidenceList = document.querySelector("#camera-confidence-list");
 const toastStack = document.querySelector("#toast-stack");
+const calibrationModal = document.querySelector("#calibration-modal");
+const startCalibrationButton = document.querySelector("#start-calibration-button");
+const calibrationCountdown = document.querySelector("#calibration-countdown");
+const calibrationCountdownValue = document.querySelector("#calibration-countdown-value");
 
 const threshold = 18;
+const calibrationSeconds = 3;
+const calibrationFrameCount = 10;
+const changedPixelThreshold = 30;
+const objectPresenceThreshold = 0.05;
 let previousSample = null;
+let backgroundSample = null;
 let lastAutoCaptureAt = 0;
 let isCapturing = false;
+let isCalibrating = false;
+let browserCameraReady = false;
 let activeDetection = null;
 let classificationTimer = null;
 
@@ -77,15 +91,29 @@ async function startBrowserCamera() {
     });
 
     video.srcObject = stream;
-    cameraState.textContent = "Browser ready";
-    setResult("Browser camera is ready.");
-    setStatus("Auto capture is monitoring the detection area.");
+    browserCameraReady = true;
+    cameraState.textContent = "Calibration needed";
+    setResult("Camera ready. Calibrate the empty detection area before classifying.");
+    setStatus("Waiting for background calibration.");
+    showCalibrationNotice();
+    await waitForVideo();
   } catch (error) {
     useOpenCvFallback("Browser camera was blocked or unavailable. Trying OpenCV fallback.");
   }
 }
 
 function useOpenCvFallback(message) {
+  browserCameraReady = false;
+  backgroundSample = null;
+  if (captureButton) {
+    captureButton.disabled = true;
+  }
+  if (recalibrateButton) {
+    recalibrateButton.disabled = true;
+  }
+  if (calibrationModal) {
+    calibrationModal.classList.add("hidden");
+  }
   if (video) {
     video.classList.add("hidden");
   }
@@ -98,6 +126,33 @@ function useOpenCvFallback(message) {
   }
   setResult(message);
   setStatus("Use the fallback feed if your webcam appears here.");
+}
+
+function waitForVideo() {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    return video.play().catch(() => undefined);
+  }
+
+  return new Promise((resolve) => {
+    video.addEventListener("loadeddata", () => {
+      video.play().catch(() => undefined).finally(resolve);
+    }, { once: true });
+  });
+}
+
+function delay(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+function showCalibrationNotice() {
+  if (!browserCameraReady || isCalibrating || !calibrationModal) {
+    return;
+  }
+
+  calibrationModal.classList.remove("hidden");
+  if (startCalibrationButton) {
+    startCalibrationButton.focus();
+  }
 }
 
 function drawVideoFrame(targetCanvas) {
@@ -123,9 +178,9 @@ function roiBounds(width, height) {
   };
 }
 
-function calculateMotion() {
+function sampleDetectionArea() {
   if (!drawVideoFrame(canvas)) {
-    return 0;
+    return null;
   }
 
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -142,17 +197,112 @@ function calculateMotion() {
     }
   }
 
-  if (!previousSample || previousSample.length !== sample.length) {
-    previousSample = sample;
+  return sample;
+}
+
+function compareSamples(first, second) {
+  if (!first || !second || first.length !== second.length) {
     return 0;
   }
 
   let total = 0;
-  for (let index = 0; index < sample.length; index += 1) {
-    total += Math.abs(sample[index] - previousSample[index]);
+  for (let index = 0; index < first.length; index += 1) {
+    total += Math.abs(first[index] - second[index]);
   }
+  return total / first.length;
+}
+
+function measureObjectPresence(sample) {
+  if (!sample || !backgroundSample || sample.length !== backgroundSample.length) {
+    return 0;
+  }
+
+  let changedPixels = 0;
+  for (let index = 0; index < sample.length; index += 1) {
+    if (Math.abs(sample[index] - backgroundSample[index]) >= changedPixelThreshold) {
+      changedPixels += 1;
+    }
+  }
+  return changedPixels / sample.length;
+}
+
+function analyzeFrame() {
+  const sample = sampleDetectionArea();
+  if (!sample) {
+    return { motion: 0, presence: 0, sample: null };
+  }
+
+  const motion = compareSamples(sample, previousSample);
+  const presence = measureObjectPresence(sample);
   previousSample = sample;
-  return total / sample.length;
+  return { motion, presence, sample };
+}
+
+function averageSamples(samples) {
+  if (!samples.length) {
+    return null;
+  }
+
+  return samples[0].map((unused, index) => (
+    samples.reduce((total, sample) => total + sample[index], 0) / samples.length
+  ));
+}
+
+async function calibrateBackground() {
+  if (!browserCameraReady || isCalibrating) {
+    return;
+  }
+
+  isCalibrating = true;
+  backgroundSample = null;
+  previousSample = null;
+  captureButton.disabled = true;
+  recalibrateButton.disabled = true;
+  calibrationModal.classList.add("hidden");
+  calibrationCountdown.classList.remove("hidden");
+  cameraState.textContent = "Calibrating";
+  calibrationState.textContent = "In progress";
+  presenceState.textContent = "Keep clear";
+  setResult("Keep the green detection area empty.");
+  setStatus("Background calibration is starting.");
+
+  for (let seconds = calibrationSeconds; seconds > 0; seconds -= 1) {
+    calibrationCountdownValue.textContent = String(seconds);
+    await delay(1000);
+  }
+
+  calibrationCountdownValue.textContent = "...";
+  const samples = [];
+  for (let frame = 0; frame < calibrationFrameCount; frame += 1) {
+    const sample = sampleDetectionArea();
+    if (sample) {
+      samples.push(sample);
+    }
+    await delay(80);
+  }
+
+  backgroundSample = averageSamples(samples);
+  calibrationCountdown.classList.add("hidden");
+  isCalibrating = false;
+  recalibrateButton.disabled = false;
+
+  if (!backgroundSample) {
+    cameraState.textContent = "Calibration needed";
+    calibrationState.textContent = "Failed";
+    presenceState.textContent = "Waiting";
+    setResult("Background calibration failed. Check the camera preview and try again.");
+    setStatus("Calibration is required before capture.");
+    showCalibrationNotice();
+    return;
+  }
+
+  previousSample = null;
+  captureButton.disabled = false;
+  cameraState.textContent = "Browser ready";
+  calibrationState.textContent = "Complete";
+  presenceState.textContent = "Area clear";
+  setResult("Background calibrated. Place waste inside the detection area.");
+  setStatus("Auto capture is monitoring the detection area.");
 }
 
 function canvasToBlob(targetCanvas) {
@@ -277,7 +427,7 @@ function openClassificationModal(result) {
 
   classificationTimer = window.setTimeout(() => {
     closeClassificationModal();
-  }, 5000);
+  }, 10000);
 }
 
 function showThanksAndClose() {
@@ -299,7 +449,7 @@ function showThanksAndClose() {
     classificationCopy.textContent = "Your feedback has been recorded.";
   }
   setAssistantMood("happy", "Learning update saved. Thank you.");
-  window.setTimeout(closeClassificationModal, 1800);
+  window.setTimeout(closeClassificationModal, 3000);
 }
 
 async function submitClassificationFeedback(feedbackType, correctLabel = null) {
@@ -341,6 +491,20 @@ async function submitClassificationFeedback(feedbackType, correctLabel = null) {
 }
 
 async function captureBrowserFrame(reason = "manual") {
+  if (!backgroundSample) {
+    setResult("Calibrate the empty detection area before classifying.");
+    showCalibrationNotice();
+    return;
+  }
+
+  const analysis = analyzeFrame();
+  if (!analysis.sample || analysis.presence < objectPresenceThreshold) {
+    presenceState.textContent = "No item";
+    setResult("No waste item detected in the green area.");
+    setStatus("Place one waste item inside the detection area.");
+    return;
+  }
+
   if (isCapturing || !drawVideoFrame(canvas)) {
     return;
   }
@@ -373,25 +537,30 @@ async function captureBrowserFrame(reason = "manual") {
     setResult("Could not send camera frame to Flask.");
   } finally {
     isCapturing = false;
-    captureButton.disabled = false;
+    captureButton.disabled = !backgroundSample;
   }
 }
 
 function monitorBrowserMotion() {
-  if (!video || video.classList.contains("hidden")) {
+  if (!video || video.classList.contains("hidden") || !backgroundSample || isCalibrating || isCapturing) {
     return;
   }
 
-  const score = calculateMotion();
+  const analysis = analyzeFrame();
+  const score = analysis.motion;
+  const itemPresent = analysis.presence >= objectPresenceThreshold;
   if (motionScore) {
     motionScore.textContent = score.toFixed(2);
   }
   if (motionThreshold) {
     motionThreshold.textContent = threshold.toFixed(2);
   }
+  if (presenceState) {
+    presenceState.textContent = itemPresent ? "Item detected" : "Area clear";
+  }
 
   const now = Date.now();
-  if (score >= threshold && now - lastAutoCaptureAt > 6000) {
+  if (itemPresent && score >= threshold && now - lastAutoCaptureAt > 6000) {
     lastAutoCaptureAt = now;
     captureBrowserFrame("auto");
   }
@@ -399,6 +568,24 @@ function monitorBrowserMotion() {
 
 if (captureButton) {
   captureButton.addEventListener("click", () => captureBrowserFrame("manual"));
+}
+
+if (startCalibrationButton) {
+  startCalibrationButton.addEventListener("click", calibrateBackground);
+}
+
+if (recalibrateButton) {
+  recalibrateButton.addEventListener("click", () => {
+    backgroundSample = null;
+    previousSample = null;
+    captureButton.disabled = true;
+    calibrationState.textContent = "Not calibrated";
+    presenceState.textContent = "Waiting";
+    cameraState.textContent = "Calibration needed";
+    setResult("Clear the detection area before recalibrating.");
+    setStatus("Waiting for background calibration.");
+    showCalibrationNotice();
+  });
 }
 
 if (classificationCorrect) {
@@ -425,7 +612,7 @@ if (classificationWrong) {
     setAssistantMood("sad", "Oops. Teach me the correct category.");
     classificationTimer = window.setTimeout(() => {
       closeClassificationModal();
-    }, 5000);
+    }, 10000);
   });
 }
 

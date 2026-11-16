@@ -1,0 +1,24 @@
+{
+  "evaluation_timestamp": "2026-09-07T17:01:43",
+  "model": "model\\waste_v2_20260624.pt",
+  "evaluation_split": "validation",
+  "device": "cpu",
+  "image_size": 320,
+  "validation_images": 757,
+  "classes": [
+    "general",
+    "glass",
+    "metal",
+    "paper_cardboard",
+    "plastic"
+  ],
+  "top1_accuracy": 0.9168,
+  "top1_accuracy_percent": 91.68,
+  "top5_accuracy": 1.0,
+  "top5_accuracy_percent": 100.0,
+  "accuracy_from_confusion_matrix": 0.9168,
+  "macro_precision": 0.8662,
+  "macro_recall": 0.89,
+  "macro_f1_score": 0.8733,
+  "weighted_f1_score": 0.9183
+}

@@ -1,5 +1,3 @@
-"""Application entry point for the Smart Waste Classification System."""
-
 from __future__ import annotations
 
 import os

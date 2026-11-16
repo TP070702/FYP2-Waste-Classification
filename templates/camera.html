@@ -33,15 +33,26 @@
           <img id="opencv-feed" class="camera-feed hidden" data-feed-url="{{ url_for('camera_feed') }}" alt="OpenCV camera feed">
           <canvas id="camera-canvas" class="hidden"></canvas>
           <div class="browser-roi" aria-hidden="true"></div>
+          <div id="calibration-countdown" class="calibration-countdown hidden" aria-live="assertive">
+            <strong id="calibration-countdown-value">3</strong>
+            <span>Keep the detection area empty</span>
+          </div>
         </div>
         <div>
           <p class="eyebrow">Live Detection</p>
           <h2>Camera mode is active.</h2>
           <p class="body-copy">The page uses your browser camera permission for the live preview. Captures are sent to Flask, classified by YOLO, saved in the camera folder, and stored in SQLite.</p>
-          <button id="browser-capture-button" class="primary-button camera-button" type="button">Capture And Classify</button>
+          <div class="camera-controls">
+            <button id="browser-capture-button" class="primary-button camera-button" type="button" disabled>Capture And Classify</button>
+            <button id="recalibrate-button" class="secondary-button" type="button" disabled>Recalibrate Background</button>
+          </div>
           <div class="status-grid">
             <span>Camera</span>
             <strong id="camera-state">Starting</strong>
+            <span>Background</span>
+            <strong id="calibration-state">Not calibrated</strong>
+            <span>Detection area</span>
+            <strong id="presence-state">Waiting</strong>
             <span>Motion score</span>
             <strong id="motion-score">0.00</strong>
             <span>Auto threshold</span>
@@ -54,6 +65,17 @@
       </section>
 
     </main>
+    <div id="calibration-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="calibration-modal-title">
+      <section class="modal-panel calibration-panel">
+        <p class="eyebrow">Camera Setup</p>
+        <h2 id="calibration-modal-title">Clear the detection area</h2>
+        <p class="body-copy">Remove all waste items from the green frame. After you press OK, a three-second countdown will begin and the empty background will be calibrated for this camera session.</p>
+        <p class="calibration-note">Keep the camera still and do not place an item inside the frame until calibration is complete.</p>
+        <div class="modal-actions">
+          <button id="start-calibration-button" class="primary-button" type="button">OK, Start Calibration</button>
+        </div>
+      </section>
+    </div>
     <div id="classification-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="classification-modal-title">
       <section class="modal-panel classification-panel">
         <p class="eyebrow">Smart Bin Decision</p>

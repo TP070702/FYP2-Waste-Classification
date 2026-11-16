@@ -490,6 +490,11 @@ h2 {
   border-color: var(--color-reactor-green);
 }
 
+.secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .model-path {
   font-size: 0.78rem;
   line-height: 1.45;
@@ -1260,6 +1265,24 @@ h2 {
   overflow-x: auto;
 }
 
+.history-table-wrap {
+  max-height: 832px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.history-table-wrap thead th {
+  background: var(--color-carbon);
+  box-shadow: 0 1px 0 var(--color-fern);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.history-table-wrap tbody tr {
+  height: 79px;
+}
+
 table {
   border-collapse: collapse;
   min-width: 1080px;
@@ -1353,10 +1376,42 @@ td {
   top: 50%;
   transform: translate(-50%, -50%);
   width: 56%;
+  z-index: 2;
 }
 
 .camera-button {
+  margin: 0;
+}
+
+.camera-controls {
+  display: grid;
+  gap: 10px;
   margin: clamp(18px, 2.2vw, 26px) 0 clamp(12px, 1.8vw, 18px);
+}
+
+.calibration-countdown {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.76);
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  justify-content: center;
+  position: absolute;
+  z-index: 4;
+}
+
+.calibration-countdown strong {
+  color: var(--color-reactor-green);
+  font-size: clamp(4rem, 12vw, 8rem);
+  line-height: 1;
+}
+
+.calibration-countdown span {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-top: 12px;
+  text-transform: uppercase;
 }
 
 .status-grid {
@@ -1605,6 +1660,19 @@ a {
   gap: 10px;
   justify-content: flex-end;
   margin-top: 22px;
+}
+
+.calibration-panel {
+  max-width: 520px;
+}
+
+.calibration-note {
+  background: var(--color-void);
+  border-left: 3px solid var(--color-reactor-green);
+  color: var(--ink);
+  line-height: 1.5;
+  margin-top: 18px;
+  padding: 12px 14px;
 }
 
 .retrain-warning-panel {

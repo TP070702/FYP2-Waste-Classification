@@ -1,0 +1,11 @@
+SMART WASTE CLASSIFICATION - FRESH VALIDATION EVALUATION
+Model: model\waste_v2_20260624.pt
+Evaluation date: 2026-09-07T17:01:43
+Split: validation (not a separate test set)
+Validation images: 757
+Top-1 accuracy: 91.68%
+Macro precision: 86.62%
+Macro recall: 89.00%
+Macro F1-score: 87.33%
+Weighted F1-score: 91.83%
+Top-5 accuracy is included in JSON only; it is not presentation-useful because there are five classes.
